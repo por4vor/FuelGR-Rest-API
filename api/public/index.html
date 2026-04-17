@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="FuelGR - Πλατφόρμα τιμών καυσίμων και παραγγελιών πρατηρίων στην Ελλάδα">
+    <title>FuelGR - Τιμές Καυσίμων</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet MarkerCluster CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- ==================== NAVBAR ==================== -->
+    <nav class="navbar navbar-expand-lg navbar-fuelgr" id="mainNavbar">
+        <div class="container-fluid">
+            <a class="navbar-brand d-flex align-items-center" href="#">
+                <img src="assets/images/default.png" alt="FuelGR" height="32" class="me-2">
+                <span class="brand-text">FuelGR</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarContent">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0" id="navTabs">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#" data-screen="map" id="navMap">
+                            <i class="bi bi-geo-alt"></i> Χάρτης
+                        </a>
+                    </li>
+                    <li class="nav-item d-none" id="navOrdersItem">
+                        <a class="nav-link" href="#" data-screen="orders" id="navOrders">
+                            <i class="bi bi-receipt"></i> Παραγγελίες
+                        </a>
+                    </li>
+                    <li class="nav-item d-none" id="navSettingsItem">
+                        <a class="nav-link" href="#" data-screen="settings" id="navSettings">
+                            <i class="bi bi-gear"></i> Ρυθμίσεις
+                        </a>
+                    </li>
+                </ul>
+                <div class="d-flex align-items-center">
+                    <span class="navbar-text me-3 d-none" id="userDisplay">
+                        <i class="bi bi-person-circle"></i>
+                        <span id="usernameDisplay"></span>
+                    </span>
+                    <button class="btn btn-login" id="btnLoginNav" onclick="App.showScreen('login')">
+                        <i class="bi bi-box-arrow-in-right"></i> Σύνδεση
+                    </button>
+                    <button class="btn btn-logout d-none" id="btnLogoutNav" onclick="Auth.logout()">
+                        <i class="bi bi-box-arrow-right"></i> Αποσύνδεση
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ==================== LOGIN SCREEN ==================== -->
+    <div class="screen d-none" id="screenLogin">
+        <div class="login-container">
+            <div class="login-card">
+                <div class="login-header">
+                    <h2>Σύνδεση FuelGR</h2>
+                    <p class="text-muted">Συμπληρώστε τα στοιχεία σας για να συνεχίσετε</p>
+                </div>
+                <form id="loginForm" onsubmit="Auth.login(event)">
+                    <div class="mb-3">
+                        <label for="loginUsername" class="form-label">Όνομα χρήστη</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-person"></i></span>
+                            <input type="text" class="form-control" id="loginUsername" placeholder="Εισαγάγετε όνομα χρήστη" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="loginPassword" class="form-label">Κωδικός</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                            <input type="password" class="form-control" id="loginPassword" placeholder="Εισαγάγετε κωδικό" required>
+                        </div>
+                    </div>
+                    <div id="loginError" class="alert alert-danger d-none" role="alert"></div>
+                    <button type="submit" class="btn btn-primary-fuelgr w-100" id="btnLoginSubmit">
+                        Σύνδεση
+                    </button>
+                </form>
+                <div class="login-footer">
+                    <a href="#" onclick="App.showScreen('map')">Συνέχεια ως επισκέπτης</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAP SCREEN ==================== -->
+    <div class="screen" id="screenMap">
+        <div class="map-layout">
+            <!-- Left Sidebar - Filters -->
+            <div class="map-sidebar" id="mapSidebar">
+                <div class="sidebar-section">
+                    <h6 class="sidebar-title">Τύπος Καυσίμου</h6>
+                    <select class="form-select" id="fuelTypeSelect">
+                    </select>
+                </div>
+                <div class="sidebar-section">
+                    <h6 class="sidebar-title">Εύρος Τιμής (EUR/lt)</h6>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label for="filterMinPrice" class="form-label small">Ελάχ.</label>
+                            <input type="number" class="form-control form-control-sm" id="filterMinPrice" step="0.001" placeholder="Ελάχ.">
+                        </div>
+                        <div class="col-6">
+                            <label for="filterMaxPrice" class="form-label small">Μέγ.</label>
+                            <input type="number" class="form-control form-control-sm" id="filterMaxPrice" step="0.001" placeholder="Μέγ.">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary-fuelgr btn-sm w-100 mt-2" id="btnApplyFilters" onclick="MapView.applyFilters()">
+                        Εφαρμογή Φίλτρων
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm w-100 mt-1" onclick="MapView.clearFilters()">
+                        Καθαρισμός
+                    </button>
+                </div>
+
+                <!-- Station Info Panel -->
+                <div class="sidebar-section d-none" id="stationInfoPanel">
+                    <h6 class="sidebar-title">Στοιχεία Πρατηρίου</h6>
+                    <div id="stationInfoContent"></div>
+                </div>
+            </div>
+
+            <!-- Map Container -->
+            <div class="map-main">
+                <div id="mapContainer"></div>
+                <!-- Stats Bar -->
+                <div class="stats-bar" id="statsBar">
+                    <div class="stat-item">
+                        <span class="stat-label">Πρατήρια</span>
+                        <span class="stat-value" id="statCount">--</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Ελάχιστη Τιμή</span>
+                        <span class="stat-value" id="statMin">--</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Μέγιστη Τιμή</span>
+                        <span class="stat-value" id="statMax">--</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Μέση Τιμή</span>
+                        <span class="stat-value" id="statAvg">--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ORDERS SCREEN ==================== -->
+    <div class="screen d-none" id="screenOrders">
+        <div class="orders-layout">
+            <!-- Left Panel - Order Lists -->
+            <div class="orders-sidebar">
+                <div class="orders-list-section">
+                    <h6 class="sidebar-title">
+                        <i class="bi bi-clock"></i> Εκκρεμείς Παραγγελίες
+                        <span class="badge bg-warning text-dark ms-1" id="pendingCount">0</span>
+                    </h6>
+                    <div class="orders-list" id="pendingOrdersList">
+                        <div class="empty-state">Δεν υπάρχουν εκκρεμείς παραγγελίες</div>
+                    </div>
+                </div>
+                <div class="orders-list-section">
+                    <h6 class="sidebar-title">
+                        <i class="bi bi-check-circle"></i> Εκτελεσμένες Παραγγελίες
+                        <span class="badge bg-success ms-1" id="executedCount">0</span>
+                    </h6>
+                    <div class="orders-list" id="executedOrdersList">
+                        <div class="empty-state">Δεν υπάρχουν εκτελεσμένες παραγγελίες</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Panel - Order Details -->
+            <div class="orders-main">
+                <div class="order-detail-placeholder" id="orderDetailPlaceholder">
+                    <i class="bi bi-receipt" style="font-size: 3rem; opacity: 0.3;"></i>
+                    <p class="text-muted mt-2">Επιλέξτε μια παραγγελία για να δείτε λεπτομέρειες</p>
+                    <button class="btn btn-primary-fuelgr mt-2 d-none" id="btnConsumerStartOrder" onclick="Orders.startNewOrder()">
+                        <i class="bi bi-cart-plus"></i> Κάνε Νέα Παραγγελία
+                    </button>
+                    <p class="text-muted small mt-2 mb-0 d-none" id="consumerOrderHint">Μεταφορά στον χάρτη για επιλογή πρατηρίου και άμεση καταχώριση.</p>
+                </div>
+                <div class="order-detail d-none" id="orderDetailPanel">
+                    <div class="order-detail-header">
+                        <h5>Παραγγελία #<span id="orderDetailID"></span></h5>
+                        <span class="badge" id="orderDetailStatus"></span>
+                    </div>
+                    <div class="order-detail-body">
+                        <table class="table table-borderless">
+                            <tbody>
+                                <tr>
+                                    <td class="fw-semibold">Πελάτης</td>
+                                    <td id="orderDetailCustomer"></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold">Πρατήριο</td>
+                                    <td id="orderDetailStation"></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold">Καύσιμο</td>
+                                    <td id="orderDetailFuel"></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold">Ποσότητα</td>
+                                    <td id="orderDetailQuantity"></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold">Τιμή/lt</td>
+                                    <td id="orderDetailPrice"></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold">Σύνολο</td>
+                                    <td id="orderDetailTotal" class="fw-bold"></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold">Ημερομηνία</td>
+                                    <td id="orderDetailDate"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="order-detail-actions" id="orderDetailActions">
+                        <button class="btn btn-success" id="btnExecuteOrder" onclick="Orders.executeOrder()">
+                            <i class="bi bi-check-lg"></i> Εκτέλεση
+                        </button>
+                        <button class="btn btn-danger" id="btnDeleteOrder" onclick="Orders.deleteOrder()">
+                            <i class="bi bi-trash"></i> Διαγραφή
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SETTINGS SCREEN ==================== -->
+    <div class="screen d-none" id="screenSettings">
+        <div class="settings-container">
+            <div class="settings-header">
+                <h4>Ρυθμίσεις Πρατηρίου</h4>
+                <p class="text-muted" id="settingsStationInfo"></p>
+            </div>
+            <div class="settings-body">
+                <h6 class="sidebar-title mb-3">Λίστα Τιμών Καυσίμων</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover" id="pricesTable">
+                        <thead>
+                            <tr>
+                                <th>Προϊόν Καυσίμου</th>
+                                <th>Τύπος</th>
+                                <th>Τρέχουσα Τιμή (EUR/lt)</th>
+                                <th>Τελευταία Ενημέρωση</th>
+                                <th>Ενέργεια</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pricesTableBody">
+                        </tbody>
+                    </table>
+                </div>
+                <div id="settingsMessage" class="d-none"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ORDER MODAL (for consumers) ==================== -->
+    <div class="modal fade" id="orderModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Καταχώριση Παραγγελίας</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2"><strong>Πρατήριο:</strong> <span id="orderModalStation"></span></p>
+                    <p class="mb-2"><strong>Καύσιμο:</strong> <span id="orderModalFuel"></span></p>
+                    <p class="mb-3"><strong>Τιμή:</strong> <span id="orderModalPrice"></span> EUR/lt</p>
+                    <div class="mb-3">
+                        <label for="orderQuantity" class="form-label">Ποσότητα (λίτρα)</label>
+                        <input type="number" class="form-control" id="orderQuantity" min="1" step="0.5" placeholder="Εισαγάγετε ποσότητα σε λίτρα" required>
+                    </div>
+                    <div class="order-total-preview">
+                        <span>Εκτιμώμενο Σύνολο:</span>
+                        <span class="fw-bold" id="orderTotalPreview">0.00 EUR</span>
+                    </div>
+                    <div id="orderError" class="alert alert-danger d-none mt-2" role="alert"></div>
+                    <div id="orderSuccess" class="alert alert-success d-none mt-2" role="alert"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Ακύρωση</button>
+                    <button type="button" class="btn btn-primary-fuelgr" id="btnPlaceOrder" onclick="Orders.placeOrder()">
+                        Καταχώριση Παραγγελίας
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== GLOBAL LOADING OVERLAY ==================== -->
+    <div class="global-loading-overlay d-none" id="globalLoadingOverlay" aria-hidden="true">
+        <div class="global-loading-card">
+            <div class="spinner-border text-success" role="status" aria-hidden="true"></div>
+            <div class="global-loading-text" id="globalLoadingText">Φόρτωση...</div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet MarkerCluster JS -->
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <!-- App JS -->
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/login.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/orders.js"></script>
+    <script src="js/settings.js"></script>
+</body>
+</html>

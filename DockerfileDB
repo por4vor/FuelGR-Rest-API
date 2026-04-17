@@ -1,0 +1,10 @@
+FROM mysql:8.0
+
+ENV MYSQL_ALLOW_EMPTY_PASSWORD=yes
+ENV MYSQL_DATABASE=fuelgr
+
+COPY api/src/DataBase/schema.sql /docker-entrypoint-initdb.d/01-schema.sql
+COPY api/src/DataBase/users.sql /docker-entrypoint-initdb.d/02-users.sql
+COPY api/src/DataBase/gasstations.sql /docker-entrypoint-initdb.d/03-gasstations.sql
+COPY api/src/DataBase/pricedata.sql /docker-entrypoint-initdb.d/04-pricedata.sql
+

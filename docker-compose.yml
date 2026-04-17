@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  db:
+    build:
+      context: .
+      dockerfile: DockerfileDB
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --init-connect="SET NAMES utf8mb4"
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_DATABASE: fuelgr
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: DockerfileWEB
+    ports:
+      - "80:80"
+    volumes:
+      # Sync current directory into container to enable live reloading when you edit code natively
+      - .:/var/www/html
+    environment:
+      - DB_HOST=db
+      - DB_PASS=
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:

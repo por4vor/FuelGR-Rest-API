@@ -1,0 +1,28 @@
+FROM php:8.2-apache
+
+RUN a2enmod rewrite
+
+RUN docker-php-ext-install pdo pdo_mysql
+
+RUN apt-get update && apt-get install -y git curl && rm -rf /var/lib/apt/lists/*
+
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+
+WORKDIR /var/www/html
+
+COPY api/composer.json api/composer.lock* /var/www/html/api/
+
+RUN cd /var/www/html/api && composer install --no-dev --no-interaction --prefer-dist
+
+COPY . /var/www/html/
+
+RUN sed -i 's|DocumentRoot /var/www/html|DocumentRoot /var/www/html/api/public|g' /etc/apache2/sites-available/000-default.conf
+
+RUN echo '<Directory /var/www/html/api/public>' > /etc/apache2/conf-available/api.conf && \
+    echo '  AllowOverride All' >> /etc/apache2/conf-available/api.conf && \
+    echo '</Directory>' >> /etc/apache2/conf-available/api.conf && \
+    a2enconf api
+
+RUN chown -R www-data:www-data /var/www/html
+
+EXPOSE 80
